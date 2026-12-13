@@ -679,7 +679,8 @@ pre.rep{white-space:pre-wrap;background:var(--card2);border-radius:12px;padding:
   <div class="head"><div><h2>Profilo e guida</h2></div></div>
   <div class="g2">
     <div class="grid" style="grid-template-columns:minmax(0,1fr);align-content:start">
-      <div class="card">
+      <div class="card" id="voiceCard" style="margin-bottom:16px"><h3>Voce di Lia</h3><p class="tiny soft" style="margin:-4px 0 10px">Le voci con ★ sono le più naturali. Su iPhone puoi scaricarne altre in Impostazioni › Accessibilità › Contenuti letti › Voci › Italiano (scegli una voce "Avanzata" o Siri).</p><div class="row"><select id="voiceSel" style="flex:1;min-width:0"></select><button class="btn sec" type="button" id="voiceTry">Prova</button></div></div>
+  <div class="card">
         <h3>Perché la pancia può fare male anche senza glutine</h3>
         <p>Succede a molte persone celiache. Le linee guida europee aggiornate (ESsCD 2025) indicano di verificare prima di tutto l'esposizione involontaria al glutine, poi le altre cause.</p>
         <div class="list">
@@ -867,8 +868,14 @@ function speak(text,force){
       return synthSpeak(text)}).finally(()=>{speaking=false;lipStop()})}
   return synthSpeak(text);
 }
+function itVoices(){if(!synth)return [];const sc=v=>(/premium|avanzat|enhanced|siri|neural|natural|online/i.test(v.name)?100:0)+(/federica|alice|emma|elsa|paola|isabella|bianca|carla|giulia|google/i.test(v.name)?20:0)+(v.localService?0:5);
+  return synth.getVoices().filter(v=>/^it/i.test(v.lang)).sort((a,b)=>sc(b)-sc(a))}
+function bestVoice(){const L=itVoices();let n='';try{n=localStorage.getItem('lia.voiceName')||''}catch(e){}return L.find(v=>v.name===n)||L[0]||null}
+function fillVoices(){const sel=document.getElementById('voiceSel');if(!sel)return;const L=itVoices(),cur=bestVoice();sel.innerHTML='';
+  if(!L.length){sel.innerHTML='<option>Voce del telefono</option>';return}
+  for(const v of L){const o=document.createElement('option');o.value=v.name;o.textContent=v.name+(/premium|avanzat|enhanced|siri|neural|natural/i.test(v.name)?' ★':'');if(cur&&v.name===cur.name)o.selected=true;sel.appendChild(o)}}
 function synthSpeak(text){
-  if(synth){try{synth.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='it-IT';const v=synth.getVoices().find(v=>/^it/i.test(v.lang)&&/female|alice|federica|elsa|google/i.test(v.name))||synth.getVoices().find(v=>/^it/i.test(v.lang));if(v)u.voice=v;u.rate=1.02;u.pitch=1.1;
+  if(synth){try{synth.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='it-IT';const v=bestVoice();try{if(v)u.voice=v}catch(e){}u.rate=1;u.pitch=1;
     lipStart(text,true);u.onstart=()=>{lip.t0=performance.now();lip.pos=null};u.onboundary=ev=>{const k=ev.charIndex||0;let t=0;const v=visemes(text.slice(0,k));lip.pos=v.dur;lip.posAt=performance.now()};
     return new Promise(res=>{speaking=true;u.onend=u.onerror=()=>{speaking=false;lipStop();res()};synth.speak(u);setTimeout(()=>{speaking=false;res()},Math.min(60000,2000+text.length*90))})}catch(e){speaking=false}}
   else if(!speak.warned){speak.warned=1;toast('Su questo dispositivo la voce non è disponibile')}
@@ -902,7 +909,7 @@ function convEnd(msg){convOn=false;clearTimeout(silenceT);if(dictOn)dict.stop().
 function goBreath(){pendingBreath=false;if(convOn)convEnd('Conversazione in pausa per la respirazione.');location.hash='respira';setTimeout(()=>{const b=$('#bGo');if(b){b.scrollIntoView({block:'center'});b.classList.add('glow');setTimeout(()=>b.classList.remove('glow'),6000)}},300)}
 async function convAfter(p){if(pendingBreath){try{await p}catch(e){}goBreath();return}if(!convOn)return;convUi('speak','Lia risponde…','');try{await p}catch(e){}if(convOn)setTimeout(()=>convListen(false),350)}
 function browserDict(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;let P=()=>{},F=()=>{},St=()=>{},r=null;
-  return {start(){return new Promise((res,rej)=>{try{r=new SR();r.lang='it-IT';r.interimResults=true;r.continuous=true;
+  return {start(){return new Promise((res,rej)=>{try{r=r||new SR();r.lang='it-IT';r.interimResults=true;r.continuous=true;
       r.onstart=()=>{St({state:'listening'});res()};r.onresult=ev=>{let it='';for(let i=ev.resultIndex;i<ev.results.length;i++){const x=ev.results[i];if(x.isFinal)F({text:x[0].transcript});else it+=x[0].transcript}if(it)P({text:it})};
       r.onerror=ev=>{const c=ev.error==='not-allowed'||ev.error==='service-not-allowed'?'not_granted':ev.error;rej({code:c})};r.onend=()=>{St({state:'idle',reason:'stopped'})};r.start()}catch(e){rej({code:'failed'})}})},
     stop(){try{r&&r.stop()}catch(e){}return Promise.resolve()},onPartial(f){P=f},onFinal(f){F=f},onState(f){St=f}}}
@@ -2095,6 +2102,9 @@ addEventListener('hashchange',route);
 renderMeals();render();route();
 $('#lDate').value=dateStr(new Date());
 connect();setupVoice();setupAi();
+fillVoices();if(synth){try{synth.addEventListener('voiceschanged',fillVoices)}catch(e){}}
+$('#voiceSel').addEventListener('change',e=>{try{localStorage.setItem('lia.voiceName',e.target.value)}catch(x){}});
+$('#voiceTry').addEventListener('click',()=>synthSpeak('Ciao'+(S.name?' '+S.name:'')+', sono Lia. Come ti senti oggi?'));
 $('#micBtn').addEventListener('click',listen);
 document.querySelector('.talkNav').addEventListener('click',()=>{if(!convOn&&!busy&&!$('#conv').hidden)convStart()});
 $('#convBtn').addEventListener('click',()=>{if(dictOn){clearTimeout(silenceT);dict.stop().catch(()=>{});return}if(!convOn)convStart();else convListen(true)});
