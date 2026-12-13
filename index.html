@@ -2102,6 +2102,8 @@ addEventListener('hashchange',route);
 renderMeals();render();route();
 $('#lDate').value=dateStr(new Date());
 connect();setupVoice();setupAi();
+(function hkFromLink(){const h=location.hash||'';const m=h.match(/^#salute=(.*)$/);if(!m)return;let t='';try{t=decodeURIComponent(m[1].replace(/\+/g,' '))}catch(e){t=m[1]}
+  history.replaceState(null,'',location.pathname+'#oggi');route&&route();setTimeout(()=>{saveHealth(t);const x=E('health').sort((a,b)=>b.ts-a.ts)[0];if(x)say('Ho ricevuto i dati di Salute: '+[x.steps!=null?Math.round(x.steps)+' passi':'',x.km!=null?x.km+' km':'',x.sleep!=null?x.sleep+' ore di sonno':''].filter(Boolean).join(', ')+'. Li uso per il recupero di oggi.')},400)})();
 fillVoices();if(synth){try{synth.addEventListener('voiceschanged',fillVoices)}catch(e){}}
 $('#voiceSel').addEventListener('change',e=>{try{localStorage.setItem('lia.voiceName',e.target.value)}catch(x){}});
 $('#voiceTry').addEventListener('click',()=>synthSpeak('Ciao'+(S.name?' '+S.name:'')+', sono Lia. Come ti senti oggi?'));
